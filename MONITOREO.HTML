@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SCADA Móvil — Planta de Aguas</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #151e32;
+      --border: #24324d;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --ok: #10b981;
+      --ok-glow: rgba(16, 185, 129, 0.25);
+      --warn: #f59e0b;
+      --alarm: #ef4444;
+      --alarm-glow: rgba(239, 68, 68, 0.35);
+      --water: #0ea5e9;
+      --water-dark: #0284c7;
+      --chem: #a855f7;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      padding: 14px;
+      padding-bottom: 40px;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Encabezado */
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 16px;
+      margin-bottom: 14px;
+    }
+    .header h1 { font-size: 1.05rem; font-weight: 700; letter-spacing: 0.3px; }
+    .header .sub { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+    .status-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.12);
+      color: var(--ok);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+    .status-pill.offline {
+      background: rgba(239, 68, 68, 0.12);
+      color: var(--alarm);
+      border-color: rgba(239, 68, 68, 0.3);
+    }
+    .dot {
+      width: 8px; height: 8px; border-radius: 50%; background: currentColor;
+      animation: pulse 1.6s infinite;
+    }
+
+    /* Banner de Alarma Global */
+    .alarm-banner {
+      display: none;
+      background: rgba(239, 68, 68, 0.16);
+      border: 1px solid var(--alarm);
+      color: #fecaca;
+      border-radius: 12px;
+      padding: 10px 14px;
+      margin-bottom: 14px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      animation: alarmBlink 1.2s infinite;
+    }
+    .alarm-banner.active { display: block; }
+
+    /* Títulos de sección */
+    .section-title {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--muted);
+      margin: 18px 0 10px 4px;
+      font-weight: 700;
+    }
+
+    /* Tarjetas KPI (Caudales y Presión) */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    .kpi-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 10px;
+      text-align: center;
+      transition: border-color 0.3s, box-shadow 0.3s;
+    }
+    .kpi-card.is-alarm {
+      border-color: var(--alarm);
+      box-shadow: 0 0 14px var(--alarm-glow);
+      animation: alarmBlink 1.2s infinite;
+    }
+    .kpi-label { font-size: 0.68rem; color: var(--muted); text-transform: uppercase; line-height: 1.2; min-height: 26px; display: flex; align-items: center; justify-content: center; }
+    .kpi-val { font-size: 1.35rem; font-weight: 800; margin: 4px 0 2px; color: #38bdf8; }
+    .kpi-card.is-alarm .kpi-val { color: var(--alarm); }
+    .kpi-unit { font-size: 0.7rem; color: var(--muted); }
+
+    /* Tanques y Pozas Animados */
+    .tanks-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+    .tank-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .tank-card.is-alarm {
+      border-color: var(--alarm);
+      box-shadow: 0 0 14px var(--alarm-glow);
+    }
+    .tank-name { font-size: 0.8rem; font-weight: 600; text-align: center; margin-bottom: 10px; color: var(--text); }
+    .tank-shell {
+      position: relative;
+      width: 100%;
+      max-width: 120px;
+      height: 105px;
+      background: #0f172a;
+      border: 2px solid #334155;
+      border-radius: 10px 10px 14px 14px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .tank-liquid {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 0%;
+      background: linear-gradient(180deg, var(--water) 0%, var(--water-dark) 100%);
+      transition: height 0.9s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .tank-card.chem .tank-liquid {
+      background: linear-gradient(180deg, #c084fc 0%, #7e22ce 100%);
+    }
+    .tank-card.is-alarm .tank-liquid {
+      background: linear-gradient(180deg, #f87171 0%, #b91c1c 100%);
+    }
+    /* Ola animada superior */
+    .tank-liquid::before {
+      content: "";
+      position: absolute;
+      top: -6px;
+      left: -50%;
+      width: 200%;
+      height: 12px;
+      background: rgba(255, 255, 255, 0.28);
+      border-radius: 45%;
+      animation: wave 4s linear infinite;
+    }
+    .tank-pct {
+      position: relative;
+      z-index: 2;
+      font-size: 1.25rem;
+      font-weight: 800;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+    }
+
+    /* Equipos / Bombas */
+    .group-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .group-card.is-alarm {
+      border-color: var(--alarm);
+      box-shadow: 0 0 14px var(--alarm-glow);
+    }
+    .group-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+    .badge {
+      font-size: 0.68rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 700;
+    }
+    .badge.ok { background: rgba(16, 185, 129, 0.15); color: var(--ok); }
+    .badge.alarm { background: rgba(239, 68, 68, 0.2); color: var(--alarm); animation: alarmBlink 1s infinite; }
+
+    .pumps-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    .pump-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 10px;
+      padding: 9px 10px;
+    }
+    .pump-item.running {
+      border-color: rgba(16, 185, 129, 0.45);
+      background: rgba(16, 185, 129, 0.06);
+    }
+    .pump-item.is-alarm {
+      border-color: var(--alarm);
+      background: rgba(239, 68, 68, 0.12);
+    }
+    .pump-icon {
+      width: 28px;
+      height: 28px;
+      flex-shrink: 0;
+      color: #475569;
+    }
+    .pump-item.running .pump-icon {
+      color: var(--ok);
+      animation: spin 1.8s linear infinite;
+    }
+    .pump-item.is-alarm .pump-icon {
+      color: var(--alarm);
+    }
+    .pump-info { overflow: hidden; }
+    .pump-title { font-size: 0.78rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pump-state { font-size: 0.68rem; color: var(--muted); }
+    .pump-item.running .pump-state { color: var(--ok); font-weight: 600; }
+    .pump-item.is-alarm .pump-state { color: var(--alarm); font-weight: 700; }
+
+    @keyframes spin { 100% { transform: rotate(360deg); } }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+    @keyframes alarmBlink { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
+    @keyframes wave { 0% { transform: translateX(0); } 100% { transform: translateX(25%); } }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <div>
+      <h1>Planta de Aguas</h1>
+      <div class="sub" id="lastUpdate">Conectando a Firebase...</div>
+    </div>
+    <div class="status-pill" id="connPill">
+      <span class="dot"></span>
+      <span id="connText">EN VIVO</span>
+    </div>
+  </div>
+
+  <div class="alarm-banner" id="alarmBanner"></div>
+
+  <div class="section-title">Caudales y Presión</div>
+  <div class="kpi-grid">
+    <div class="kpi-card" id="card-f7">
+      <div class="kpi-label">Envío Captación</div>
+      <div class="kpi-val" id="val-f7">--</div>
+      <div class="kpi-unit">m³/h</div>
+    </div>
+    <div class="kpi-card" id="card-f8">
+      <div class="kpi-label">Presión Envío</div>
+      <div class="kpi-val" id="val-f8">--</div>
+      <div class="kpi-unit">psi</div>
+    </div>
+    <div class="kpi-card" id="card-f14">
+      <div class="kpi-label">Agua de Mar</div>
+      <div class="kpi-val" id="val-f14">--</div>
+      <div class="kpi-unit">m³/h</div>
+    </div>
+  </div>
+
+  <div class="section-title">Niveles de Tanques y Pozas</div>
+  <div class="tanks-grid">
+    <div class="tank-card" id="card-f5">
+      <div class="tank-name">Cajón 504</div>
+      <div class="tank-shell"><div class="tank-liquid" id="liq-f5"></div><div class="tank-pct" id="val-f5">--%</div></div>
+    </div>
+    <div class="tank-card" id="card-f6">
+      <div class="tank-name">Cajón 505</div>
+      <div class="tank-shell"><div class="tank-liquid" id="liq-f6"></div><div class="tank-pct" id="val-f6">--%</div></div>
+    </div>
+    <div class="tank-card" id="card-f12">
+      <div class="tank-name">Tanque 501</div>
+      <div class="tank-shell"><div class="tank-liquid" id="liq-f12"></div><div class="tank-pct" id="val-f12">--%</div></div>
+    </div>
+    <div class="tank-card" id="card-f15">
+      <div class="tank-name">Poza Principal</div>
+      <div class="tank-shell"><div class="tank-liquid" id="liq-f15"></div><div class="tank-pct" id="val-f15">--%</div></div>
+    </div>
+    <div class="tank-card" id="card-f13">
+      <div class="tank-name">Poza Clarificadora</div>
+      <div class="tank-shell"><div class="tank-liquid" id="liq-f13"></div><div class="tank-pct" id="val-f13">--%</div></div>
+    </div>
+    <div class="tank-card chem" id="card-f9">
+      <div class="tank-name">TK Hipoclorito</div>
+      <div class="tank-shell"><div class="tank-liquid" id="liq-f9"></div><div class="tank-pct" id="val-f9">--%</div></div>
+    </div>
+  </div>
+
+  <div class="section-title">Estado de Equipos</div>
+
+  <div class="group-card" id="grp-captacion">
+    <div class="group-header"><span>Captación</span><span class="badge ok" id="bdg-captacion">OK</span></div>
+    <div class="pumps-grid" id="list-captacion"></div>
+  </div>
+
+  <div class="group-card" id="grp-gabbioneta">
+    <div class="group-header"><span>Impulsión Gabbioneta</span><span class="badge ok" id="bdg-gabbioneta">OK</span></div>
+    <div class="pumps-grid" id="list-gabbioneta"></div>
+  </div>
+
+  <div class="group-card" id="grp-hipoclorito">
+    <div class="group-header"><span>Dosificación Hipoclorito</span><span class="badge ok" id="bdg-hipoclorito">OK</span></div>
+    <div class="pumps-grid" id="list-hipoclorito"></div>
+  </div>
+
+  <div class="group-card" id="grp-aux">
+    <div class="group-header"><span>Anticorrosivo y Compresor</span><span class="badge ok" id="bdg-aux">OK</span></div>
+    <div class="pumps-grid" id="list-aux"></div>
+  </div>
+
+  <script>
+    const FIREBASE_URL = "https://monitoreo-aguas-9c445-default-rtdb.firebaseio.com/planta.json";
+
+    const PUMP_SVG = `
+      <svg class="pump-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="9"></circle>
+        <path d="M12 3v9l6 3M12 12l-6 3M12 12V3"></path>
+        <circle cx="12" cy="12" r="2.2" fill="currentColor"></circle>
+      </svg>`;
+
+    function isAlarm(item) {
+      return item && String(item.estado || "").toUpperCase().includes("ALARMA");
+    }
+
+    function renderPump(key, label, item, forceGroupAlarm = false) {
+      const val = item ? String(item.valor || "Detenido") : "--";
+      const running = val.toLowerCase().includes("funcionando");
+      const alarm = isAlarm(item) || forceGroupAlarm;
+      const cls = alarm ? "is-alarm" : (running ? "running" : "");
+      return `
+        <div class="pump-item ${cls}">
+          ${PUMP_SVG}
+          <div class="pump-info">
+            <div class="pump-title">${label}</div>
+            <div class="pump-state">${alarm ? "ALARMA" : val}</div>
+          </div>
+        </div>`;
+    }
+
+    async function actualizarDatos() {
+      const pill = document.getElementById("connPill");
+      const connText = document.getElementById("connText");
+      try {
+        const res = await fetch(FIREBASE_URL + "?t=" + Date.now());
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        if (!data || !data.datos) return;
+
+        const d = data.datos;
+        document.getElementById("lastUpdate").textContent = "Act: " + (data.ultima_actualizacion || "--");
+        pill.classList.remove("offline");
+        connText.textContent = "EN VIVO";
+
+        const alarmasActivas = [];
+
+        // 1. KPIs (Caudales y Presión)
+        ["f7", "f8", "f14"].forEach(k => {
+          const item = d[k];
+          if (!item) return;
+          const num = parseFloat(item.valor);
+          document.getElementById("val-" + k).textContent = isNaN(num) ? item.valor : num.toFixed(1);
+          const card = document.getElementById("card-" + k);
+          if (isAlarm(item)) {
+            card.classList.add("is-alarm");
+            alarmasActivas.push(item.nombre);
+          } else {
+            card.classList.remove("is-alarm");
+          }
+        });
+
+        // 2. Tanques y Pozas (%)
+        ["f5", "f6", "f9", "f12", "f13", "f15"].forEach(k => {
+          const item = d[k];
+          if (!item) return;
+          const num = parseFloat(item.valor);
+          const pct = isNaN(num) ? 0 : Math.max(0, Math.min(100, num));
+          document.getElementById("val-" + k).textContent = isNaN(num) ? "--%" : num.toFixed(1) + "%";
+          document.getElementById("liq-" + k).style.height = pct + "%";
+          const card = document.getElementById("card-" + k);
+          if (isAlarm(item)) {
+            card.classList.add("is-alarm");
+            alarmasActivas.push(item.nombre);
+          } else {
+            card.classList.remove("is-alarm");
+          }
+        });
+
+        // 3. Grupos de Equipos
+        // Captación (Alarma grupal en f23)
+        const capAlarm = isAlarm(d.f23);
+        if (capAlarm) alarmasActivas.push("Captación (PU504/505)");
+        updateGroup("captacion", capAlarm, [
+          renderPump("f23", "PU504", d.f23, capAlarm),
+          renderPump("f24", "PU505", d.f24, capAlarm)
+        ]);
+
+        // Gabbioneta (Alarmas individuales f25-f28)
+        const gabAlarm = isAlarm(d.f25) || isAlarm(d.f26) || isAlarm(d.f27) || isAlarm(d.f28);
+        ["f25", "f26", "f27", "f28"].forEach(k => { if (isAlarm(d[k])) alarmasActivas.push(d[k].nombre); });
+        updateGroup("gabbioneta", gabAlarm, [
+          renderPump("f25", "PU501", d.f25),
+          renderPump("f26", "PU502", d.f26),
+          renderPump("f27", "PU503", d.f27),
+          renderPump("f28", "PU504", d.f28)
+        ]);
+
+        // Hipoclorito (Alarma grupal en f29)
+        const hipoAlarm = isAlarm(d.f29);
+        if (hipoAlarm) alarmasActivas.push("Hipoclorito (PU527-529)");
+        updateGroup("hipoclorito", hipoAlarm, [
+          renderPump("f29", "PU527 (Shot)", d.f29, hipoAlarm),
+          renderPump("f30", "PU528", d.f30, hipoAlarm),
+          renderPump("f31", "PU529", d.f31, hipoAlarm)
+        ]);
+
+        // Anticorrosivo (grupal en f33) + Compresor (f32)
+        const antiAlarm = isAlarm(d.f33);
+        const compAlarm = isAlarm(d.f32);
+        if (antiAlarm) alarmasActivas.push("Anticorrosivo (PU521/522)");
+        if (compAlarm) alarmasActivas.push("Compresor CP501");
+        updateGroup("aux", antiAlarm || compAlarm, [
+          renderPump("f32", "CP501 Comp.", d.f32),
+          renderPump("f33", "PU521 Antic.", d.f33, antiAlarm),
+          renderPump("f34", "PU522 Antic.", d.f34, antiAlarm)
+        ]);
+
+        // Banner superior de alarmas
+        const banner = document.getElementById("alarmBanner");
+        if (alarmasActivas.length > 0) {
+          banner.textContent = "ALARMA ACTIVA: " + alarmasActivas.join(" • ");
+          banner.classList.add("active");
+        } else {
+          banner.classList.remove("active");
+        }
+
+      } catch (err) {
+        pill.classList.add("offline");
+        connText.textContent = "SIN RED";
+      }
+    }
+
+    function updateGroup(id, hasAlarm, htmlItems) {
+      document.getElementById("list-" + id).innerHTML = htmlItems.join("");
+      const card = document.getElementById("grp-" + id);
+      const badge = document.getElementById("bdg-" + id);
+      if (hasAlarm) {
+        card.classList.add("is-alarm");
+        badge.className = "badge alarm";
+        badge.textContent = "ALARMA";
+      } else {
+        card.classList.remove("is-alarm");
+        badge.className = "badge ok";
+        badge.textContent = "OK";
+      }
+    }
+
+    actualizarDatos();
+    setInterval(actualizarDatos, 3000);
+  </script>
+</body>
+</html>
