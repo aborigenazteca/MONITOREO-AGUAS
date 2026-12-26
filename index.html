@@ -12,13 +12,10 @@
       --text: #f1f5f9;
       --muted: #94a3b8;
       --ok: #10b981;
-      --ok-glow: rgba(16, 185, 129, 0.25);
-      --warn: #f59e0b;
       --alarm: #ef4444;
       --alarm-glow: rgba(239, 68, 68, 0.35);
       --water: #0ea5e9;
       --water-dark: #0284c7;
-      --chem: #a855f7;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
@@ -31,6 +28,51 @@
       -webkit-tap-highlight-color: transparent;
     }
 
+    /* Pantalla de bloqueo PIN */
+    #pinOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    #pinOverlay.hidden { display: none; }
+    .pin-title { font-size: 1.15rem; font-weight: 700; margin-bottom: 6px; }
+    .pin-sub { font-size: 0.82rem; color: var(--muted); margin-bottom: 24px; }
+    .pin-dots { display: flex; gap: 16px; margin-bottom: 14px; }
+    .pin-dot {
+      width: 16px; height: 16px; border-radius: 50%;
+      border: 2px solid #475569; background: transparent;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .pin-dot.filled { background: var(--water); border-color: var(--water); }
+    .pin-dot.error { background: var(--alarm); border-color: var(--alarm); }
+    .pin-msg { height: 20px; font-size: 0.8rem; color: var(--alarm); margin-bottom: 18px; font-weight: 600; }
+    .keypad {
+      display: grid;
+      grid-template-columns: repeat(3, 74px);
+      gap: 14px;
+    }
+    .key-btn {
+      height: 64px;
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      font-size: 1.45rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .key-btn:active { background: #1e293b; transform: scale(0.95); }
+    .key-btn.action { font-size: 0.9rem; color: var(--muted); }
+
     /* Encabezado */
     .header {
       display: flex;
@@ -39,16 +81,27 @@
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 12px 16px;
+      padding: 12px 14px;
       margin-bottom: 14px;
+      gap: 8px;
     }
     .header h1 { font-size: 1.05rem; font-weight: 700; letter-spacing: 0.3px; }
-    .header .sub { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+    .header .sub { font-size: 0.74rem; color: var(--muted); margin-top: 2px; }
+    .header-right { display: flex; align-items: center; gap: 8px; }
+    .lock-btn {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 5px 9px;
+      font-size: 0.72rem;
+      cursor: pointer;
+    }
     .status-pill {
       display: flex;
       align-items: center;
       gap: 6px;
-      font-size: 0.75rem;
+      font-size: 0.74rem;
       font-weight: 600;
       padding: 5px 10px;
       border-radius: 999px;
@@ -91,12 +144,8 @@
       font-weight: 700;
     }
 
-    /* Tarjetas KPI (Caudales y Presión) */
-    .kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 10px;
-    }
+    /* Tarjetas KPI */
+    .kpi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
     .kpi-card {
       background: var(--card);
       border: 1px solid var(--border);
@@ -116,11 +165,7 @@
     .kpi-unit { font-size: 0.7rem; color: var(--muted); }
 
     /* Tanques y Pozas Animados */
-    .tanks-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 12px;
-    }
+    .tanks-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
     .tank-card {
       background: var(--card);
       border: 1px solid var(--border);
@@ -130,10 +175,7 @@
       flex-direction: column;
       align-items: center;
     }
-    .tank-card.is-alarm {
-      border-color: var(--alarm);
-      box-shadow: 0 0 14px var(--alarm-glow);
-    }
+    .tank-card.is-alarm { border-color: var(--alarm); box-shadow: 0 0 14px var(--alarm-glow); }
     .tank-name { font-size: 0.8rem; font-weight: 600; text-align: center; margin-bottom: 10px; color: var(--text); }
     .tank-shell {
       position: relative;
@@ -150,38 +192,23 @@
     }
     .tank-liquid {
       position: absolute;
-      bottom: 0;
-      left: 0;
-      width: 100%;
-      height: 0%;
+      bottom: 0; left: 0;
+      width: 100%; height: 0%;
       background: linear-gradient(180deg, var(--water) 0%, var(--water-dark) 100%);
       transition: height 0.9s cubic-bezier(0.4, 0, 0.2, 1);
     }
-    .tank-card.chem .tank-liquid {
-      background: linear-gradient(180deg, #c084fc 0%, #7e22ce 100%);
-    }
-    .tank-card.is-alarm .tank-liquid {
-      background: linear-gradient(180deg, #f87171 0%, #b91c1c 100%);
-    }
-    /* Ola animada superior */
+    .tank-card.chem .tank-liquid { background: linear-gradient(180deg, #c084fc 0%, #7e22ce 100%); }
+    .tank-card.is-alarm .tank-liquid { background: linear-gradient(180deg, #f87171 0%, #b91c1c 100%); }
     .tank-liquid::before {
       content: "";
       position: absolute;
-      top: -6px;
-      left: -50%;
-      width: 200%;
-      height: 12px;
+      top: -6px; left: -50%;
+      width: 200%; height: 12px;
       background: rgba(255, 255, 255, 0.28);
       border-radius: 45%;
       animation: wave 4s linear infinite;
     }
-    .tank-pct {
-      position: relative;
-      z-index: 2;
-      font-size: 1.25rem;
-      font-weight: 800;
-      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
-    }
+    .tank-pct { position: relative; z-index: 2; font-size: 1.25rem; font-weight: 800; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85); }
 
     /* Equipos / Bombas */
     .group-card {
@@ -191,64 +218,25 @@
       padding: 12px;
       margin-bottom: 12px;
     }
-    .group-card.is-alarm {
-      border-color: var(--alarm);
-      box-shadow: 0 0 14px var(--alarm-glow);
-    }
+    .group-card.is-alarm { border-color: var(--alarm); box-shadow: 0 0 14px var(--alarm-glow); }
     .group-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 10px;
-      font-size: 0.78rem;
-      font-weight: 700;
-      color: var(--muted);
-      text-transform: uppercase;
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 10px; font-size: 0.78rem; font-weight: 700; color: var(--muted); text-transform: uppercase;
     }
-    .badge {
-      font-size: 0.68rem;
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-weight: 700;
-    }
+    .badge { font-size: 0.68rem; padding: 2px 8px; border-radius: 999px; font-weight: 700; }
     .badge.ok { background: rgba(16, 185, 129, 0.15); color: var(--ok); }
     .badge.alarm { background: rgba(239, 68, 68, 0.2); color: var(--alarm); animation: alarmBlink 1s infinite; }
 
-    .pumps-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 8px;
-    }
+    .pumps-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
     .pump-item {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      background: #0f172a;
-      border: 1px solid #1e293b;
-      border-radius: 10px;
-      padding: 9px 10px;
+      display: flex; align-items: center; gap: 10px;
+      background: #0f172a; border: 1px solid #1e293b; border-radius: 10px; padding: 9px 10px;
     }
-    .pump-item.running {
-      border-color: rgba(16, 185, 129, 0.45);
-      background: rgba(16, 185, 129, 0.06);
-    }
-    .pump-item.is-alarm {
-      border-color: var(--alarm);
-      background: rgba(239, 68, 68, 0.12);
-    }
-    .pump-icon {
-      width: 28px;
-      height: 28px;
-      flex-shrink: 0;
-      color: #475569;
-    }
-    .pump-item.running .pump-icon {
-      color: var(--ok);
-      animation: spin 1.8s linear infinite;
-    }
-    .pump-item.is-alarm .pump-icon {
-      color: var(--alarm);
-    }
+    .pump-item.running { border-color: rgba(16, 185, 129, 0.45); background: rgba(16, 185, 129, 0.06); }
+    .pump-item.is-alarm { border-color: var(--alarm); background: rgba(239, 68, 68, 0.12); }
+    .pump-icon { width: 28px; height: 28px; flex-shrink: 0; color: #475569; }
+    .pump-item.running .pump-icon { color: var(--ok); animation: spin 1.8s linear infinite; }
+    .pump-item.is-alarm .pump-icon { color: var(--alarm); }
     .pump-info { overflow: hidden; }
     .pump-title { font-size: 0.78rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .pump-state { font-size: 0.68rem; color: var(--muted); }
@@ -263,14 +251,45 @@
 </head>
 <body>
 
+  <!-- Pantalla de PIN -->
+  <div id="pinOverlay">
+    <div class="pin-title">Planta de Aguas</div>
+    <div class="pin-sub">Ingresa tu PIN de 4 dígitos</div>
+    <div class="pin-dots">
+      <div class="pin-dot" id="dot-0"></div>
+      <div class="pin-dot" id="dot-1"></div>
+      <div class="pin-dot" id="dot-2"></div>
+      <div class="pin-dot" id="dot-3"></div>
+    </div>
+    <div class="pin-msg" id="pinMsg"></div>
+    <div class="keypad">
+      <button class="key-btn" onclick="pressKey('1')">1</button>
+      <button class="key-btn" onclick="pressKey('2')">2</button>
+      <button class="key-btn" onclick="pressKey('3')">3</button>
+      <button class="key-btn" onclick="pressKey('4')">4</button>
+      <button class="key-btn" onclick="pressKey('5')">5</button>
+      <button class="key-btn" onclick="pressKey('6')">6</button>
+      <button class="key-btn" onclick="pressKey('7')">7</button>
+      <button class="key-btn" onclick="pressKey('8')">8</button>
+      <button class="key-btn" onclick="pressKey('9')">9</button>
+      <button class="key-btn action" onclick="clearPin()">Borrar</button>
+      <button class="key-btn" onclick="pressKey('0')">0</button>
+      <button class="key-btn action" onclick="backspacePin()">⌫</button>
+    </div>
+  </div>
+
+  <!-- Dashboard Principal -->
   <div class="header">
     <div>
       <h1>Planta de Aguas</h1>
       <div class="sub" id="lastUpdate">Conectando a Firebase...</div>
     </div>
-    <div class="status-pill" id="connPill">
-      <span class="dot"></span>
-      <span id="connText">EN VIVO</span>
+    <div class="header-right">
+      <button class="lock-btn" onclick="bloquearApp()" title="Bloquear">🔒</button>
+      <div class="status-pill" id="connPill">
+        <span class="dot"></span>
+        <span id="connText">EN VIVO</span>
+      </div>
     </div>
   </div>
 
@@ -346,7 +365,67 @@
   </div>
 
   <script>
+    // === CAMBIA AQUÍ TU PIN DE 4 DÍGITOS ===
+    const PIN_CORRECTO = "1994";
+    // =======================================
+
     const FIREBASE_URL = "https://monitoreo-aguas-9c445-default-rtdb.firebaseio.com/planta.json";
+    let pinActual = "";
+    let intervalo = null;
+
+    function actualizarPuntos(isError = false) {
+      for (let i = 0; i < 4; i++) {
+        const dot = document.getElementById("dot-" + i);
+        dot.className = "pin-dot";
+        if (isError) dot.classList.add("error");
+        else if (i < pinActual.length) dot.classList.add("filled");
+      }
+    }
+
+    function pressKey(num) {
+      if (pinActual.length >= 4) return;
+      document.getElementById("pinMsg").textContent = "";
+      pinActual += num;
+      actualizarPuntos();
+
+      if (pinActual.length === 4) {
+        if (pinActual === PIN_CORRECTO) {
+          localStorage.setItem("scada_pin_ok", "1");
+          desbloquearApp();
+        } else {
+          actualizarPuntos(true);
+          document.getElementById("pinMsg").textContent = "PIN incorrecto";
+          setTimeout(() => { pinActual = ""; actualizarPuntos(); }, 550);
+        }
+      }
+    }
+
+    function backspacePin() {
+      pinActual = pinActual.slice(0, -1);
+      actualizarPuntos();
+    }
+
+    function clearPin() {
+      pinActual = "";
+      document.getElementById("pinMsg").textContent = "";
+      actualizarPuntos();
+    }
+
+    function desbloquearApp() {
+      document.getElementById("pinOverlay").classList.add("hidden");
+      if (!intervalo) {
+        actualizarDatos();
+        intervalo = setInterval(actualizarDatos, 3000);
+      }
+    }
+
+    function bloquearApp() {
+      localStorage.removeItem("scada_pin_ok");
+      pinActual = "";
+      actualizarPuntos();
+      document.getElementById("pinMsg").textContent = "";
+      document.getElementById("pinOverlay").classList.remove("hidden");
+    }
 
     const PUMP_SVG = `
       <svg class="pump-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -390,7 +469,6 @@
 
         const alarmasActivas = [];
 
-        // 1. KPIs (Caudales y Presión)
         ["f7", "f8", "f14"].forEach(k => {
           const item = d[k];
           if (!item) return;
@@ -405,7 +483,6 @@
           }
         });
 
-        // 2. Tanques y Pozas (%)
         ["f5", "f6", "f9", "f12", "f13", "f15"].forEach(k => {
           const item = d[k];
           if (!item) return;
@@ -422,8 +499,6 @@
           }
         });
 
-        // 3. Grupos de Equipos
-        // Captación (Alarma grupal en f23)
         const capAlarm = isAlarm(d.f23);
         if (capAlarm) alarmasActivas.push("Captación (PU504/505)");
         updateGroup("captacion", capAlarm, [
@@ -431,7 +506,6 @@
           renderPump("f24", "PU505", d.f24, capAlarm)
         ]);
 
-        // Gabbioneta (Alarmas individuales f25-f28)
         const gabAlarm = isAlarm(d.f25) || isAlarm(d.f26) || isAlarm(d.f27) || isAlarm(d.f28);
         ["f25", "f26", "f27", "f28"].forEach(k => { if (isAlarm(d[k])) alarmasActivas.push(d[k].nombre); });
         updateGroup("gabbioneta", gabAlarm, [
@@ -441,7 +515,6 @@
           renderPump("f28", "PU504", d.f28)
         ]);
 
-        // Hipoclorito (Alarma grupal en f29)
         const hipoAlarm = isAlarm(d.f29);
         if (hipoAlarm) alarmasActivas.push("Hipoclorito (PU527-529)");
         updateGroup("hipoclorito", hipoAlarm, [
@@ -450,7 +523,6 @@
           renderPump("f31", "PU529", d.f31, hipoAlarm)
         ]);
 
-        // Anticorrosivo (grupal en f33) + Compresor (f32)
         const antiAlarm = isAlarm(d.f33);
         const compAlarm = isAlarm(d.f32);
         if (antiAlarm) alarmasActivas.push("Anticorrosivo (PU521/522)");
@@ -461,7 +533,6 @@
           renderPump("f34", "PU522 Antic.", d.f34, antiAlarm)
         ]);
 
-        // Banner superior de alarmas
         const banner = document.getElementById("alarmBanner");
         if (alarmasActivas.length > 0) {
           banner.textContent = "ALARMA ACTIVA: " + alarmasActivas.join(" • ");
@@ -491,8 +562,10 @@
       }
     }
 
-    actualizarDatos();
-    setInterval(actualizarDatos, 3000);
+    // Revisa si este dispositivo ya ingresó el PIN antes
+    if (localStorage.getItem("scada_pin_ok") === "1") {
+      desbloquearApp();
+    }
   </script>
 </body>
 </html>
